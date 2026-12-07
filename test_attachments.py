@@ -22,6 +22,7 @@ def sample():
 class Fake:
     def __init__(self,body):
         self.body=body
+        self.size=len(body)
         self.calls=[]
     def select(self,name,readonly=False):
         self.calls.append(("EXAMINE",name,readonly))
@@ -31,7 +32,7 @@ class Fake:
     def uid(self,*args):
         self.calls.append(args)
         if "RFC822.SIZE" in args[2]:
-            return "OK",[f"1 (UID 51 RFC822.SIZE {len(self.body)})".encode()]
+            return "OK",[f"1 (UID 51 RFC822.SIZE {self.size})".encode()]
         return "OK",[(b"1 (UID 51 BODY[]<0> {88}",self.body),b")"]
 
 class TestAttachment(unittest.TestCase):
@@ -61,6 +62,10 @@ class TestAttachment(unittest.TestCase):
         self.assertIsNone(c2["next_offset"])
         self.assertTrue(any(isinstance(c[-1],str) and "BODY.PEEK" in c[-1] for c in self.m.calls))
         self.assertEqual(self.m.calls[0],("EXAMINE","INBOX",True))
+    def test_provider_size_is_only_a_preflight(self):
+        self.m.size+=304
+        self.assertEqual(a.list_attachments(51,17)["attachments"][0]["size"],len(PAYLOAD))
+        self.assertEqual(self.m.calls[-1][-1],"(UID BODY.PEEK[])")
     def test_wrong_digest_or_generation(self):
         m=a.list_attachments(51,17)["attachments"][0]
         with self.assertRaisesRegex(MailError,"changed"):

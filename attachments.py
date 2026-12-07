@@ -61,8 +61,12 @@ def full_message(uid,uidvalidity,folder):
             raise MailError("message_size_unverified")
         if not 1<=found[0]<=MAX_RAW:
             raise MailError("message_too_large_for_attachment_extraction")
-        raw=fetch(m,uid,f"BODY.PEEK[]<0.{found[0]}>",found[0])
-        if len(raw)!=found[0]:
+        # RFC822.SIZE is a preflight only. Some providers report the size
+        # of a different serialized representation than BODY[]. Request one
+        # complete literal and let BoundedIMAP reject an oversized literal
+        # before it is read instead of relying on the reported byte count.
+        raw=fetch(m,uid,"BODY.PEEK[]",MAX_RAW)
+        if not raw:
             raise MailError("incomplete_message")
     return raw
 
