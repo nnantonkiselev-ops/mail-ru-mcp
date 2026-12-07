@@ -6,7 +6,8 @@ import os
 from pathlib import Path
 import stat
 
-LEVELS={"status","search","read"}
+LEVELS={"status","search","read","folders","attachments_list","attachments_fetch","attachments_chunk",
+        "folder_create","move","copy","flags","send_prepare","send"}
 PATH=Path(os.environ.get("MAILRU_LOG_DIR",Path(__file__).resolve().parent/".local"))
 SIZE=256*1024
 COPIES=3

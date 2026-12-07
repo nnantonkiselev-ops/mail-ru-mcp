@@ -33,9 +33,10 @@ class MailError(Exception):
 
 
 class BoundedIMAP(imaplib.IMAP4_SSL):
-    def __init__(self):
+    def __init__(self, *, max_literal=MAX_RAW):
+        self.max_literal=max_literal
         self.deadline = time.monotonic() + 30
-        self.remaining = COMMAND_BUDGET
+        self.remaining = max(COMMAND_BUDGET, max_literal + COMMAND_BUDGET)
         super().__init__(HOST, PORT, ssl_context=ssl.create_default_context(), timeout=8)
 
     def limit(self):
@@ -46,7 +47,7 @@ class BoundedIMAP(imaplib.IMAP4_SSL):
 
     def read(self, size):
         self.limit()
-        if not 0 <= size <= min(MAX_RAW, self.remaining):
+        if not 0 <= size <= min(self.max_literal, self.remaining):
             raise MailError("provider_response_limit")
         self.remaining -= size
         data = bytearray()
@@ -107,12 +108,12 @@ def validate_account(account, password):
 
 
 @contextmanager
-def session(account=None, password=None):
+def session(account=None, password=None, *, max_literal=MAX_RAW):
     if account is None:
         conf = private_json(SECRET)
         account, password = conf.get("account"), conf.get("password")
     validate_account(account, password)
-    m=BoundedIMAP()
+    m=BoundedIMAP(max_literal=max_literal)
     try:
         try:
             m.login(account, password)
@@ -129,7 +130,8 @@ def session(account=None, password=None):
 
 def choose(m, folder):
     if folder not in BOXES:
-        raise MailError("unsupported_folder")
+        from folders import open_folder
+        return open_folder(m,folder,readonly=True)
     typ, _ = m.select(BOXES[folder], readonly=True)  # IMAP EXAMINE, not SELECT
     if typ != "OK":
         raise MailError("folder_unavailable")
